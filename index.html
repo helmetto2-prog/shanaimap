@@ -270,12 +270,45 @@
     .map-wrap { min-height:auto; page-break-after:always; }
     .map-inner { max-width:100%; }
     body .pin .lbl { display:block !important; }
+    .toast, .pickmark, .trial { display:none !important; }
+    body.pickmode .map-inner { outline:none; }
     .pin.dim { opacity:1; }
     .pin.hit .dot { background:#d84a3a; transform:none; }
+    .pin.tree .dot, .pin.tree.hit .dot { background:#1f7a3a; }
+    .card.tree .num { background:#1f7a3a; }
     .card { box-shadow:none; border:1px solid #bbb; page-break-inside:avoid; }
     .card.hidden { display:flex !important; }
     .card .thumb { display:none; }
   }
+
+  /* ===== 道具／木のタブ（2026-12-11 試作 → 2026-12-17 本番へ） ===== */
+  .tabs { display:inline-flex; border-radius:18px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,.25); }
+  .tab { font-size:13px; font-weight:bold; padding:7px 13px; border:none; cursor:pointer; user-select:none;
+    background:rgba(255,255,255,.9); color:#555; white-space:nowrap; }
+  .tab.tool.on { background:#d84a3a; color:#fff; }
+  .tab.tree.on { background:#1f7a3a; color:#fff; }
+  @media (pointer:coarse){ .tab { font-size:15px; padding:11px 15px; } }
+  .pin.tree .dot { background:#1f7a3a; border-color:#eaf7d6; }
+  .pin.tree.hit .dot { background:#c8a24a; }
+  .card.tree .num { background:#1f7a3a; }
+  .card.tree.hit .num { background:#c8a24a; }
+  .legend i.t{ background:#1f7a3a;}
+  body.layer-tree .legend .lg-tool { display:none; }
+  body:not(.layer-tree) .legend .lg-tree { display:none; }
+  body:not(.layer-tree) .treeonly { display:none !important; }
+  .card .kd { font-size:11px; color:#4f6b3e; margin-top:1px; }
+  .pin.demo .dot { opacity:.55; border-style:dashed; }
+  .card.demo { opacity:.7; border:1px dashed #9ab38a; }
+  /* 位置を調べる（木を足す時の目安） */
+  body.pickmode .map-inner { cursor:crosshair; outline:3px dashed #1f7a3a; border-radius:10px; }
+  .pickmark { position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%;
+    border:3px solid #1f7a3a; background:rgba(255,255,255,.6); z-index:6; pointer-events:none; }
+  .toast { position:fixed; left:50%; bottom:54px; transform:translateX(-50%); z-index:120;
+    background:rgba(31,122,58,.95); color:#fff; padding:10px 16px; border-radius:12px; font-size:14px;
+    box-shadow:0 2px 10px rgba(0,0,0,.3); display:none; max-width:92vw; text-align:center; }
+  .toast.show { display:block; }
+  .trial { background:#fff7d6; border:1px solid #e2c766; color:#6a5310; font-size:12px; border-radius:10px;
+    padding:8px 10px; margin:0 2px 10px; line-height:1.6; }
 </style>
 </head>
 <body class="showlbl">
@@ -286,20 +319,27 @@
 </div>
 
 <div class="toolbar">
+  <div class="tabs">
+    <div class="tab tool on" id="tabTool" onclick="setLayer('tool')">🧰 道具</div>
+    <div class="tab tree" id="tabTree" onclick="setLayer('tree')">🌳 木</div>
+  </div>
   <input type="text" id="q" placeholder="🔍 道具・場所を検索（ひらがな・漢字・カタカナ）" autocomplete="off">
   <div class="modebtn" id="bgBtn" onclick="toggleBg()">📷 航空写真</div>
   <div class="modebtn on" id="lblBtn" onclick="toggleLbl()">🏷️ 名前</div>
   <div class="modebtn" onclick="zoomMap(1)">＋ 大きく</div>
   <div class="modebtn" onclick="zoomMap(-1)">− 小さく <span class="zoomlv" id="zoomLv"></span></div>
   <div class="modebtn" id="memoBtn" style="display:none" onclick="goYobo()">✏️ メモ</div>
+  <div class="modebtn treeonly" id="pickBtn" onclick="togglePick()">📍 位置を調べる</div>
   <div class="modebtn" onclick="window.print()">🖨️</div>
 </div>
 
 <div class="hits" id="hits"></div>
+<div class="toast" id="toast"></div>
 
 <div class="legend">
-  <span><i class="r"></i>1階・屋外</span>
-  <span><i class="b"></i>2階</span>
+  <span class="lg-tool"><i class="r"></i>1階・屋外</span>
+  <span class="lg-tool"><i class="b"></i>2階</span>
+  <span class="lg-tree"><i class="t"></i>木（番号は1から）</span>
   <span><i class="g"></i>ヒット</span>
 </div>
 
@@ -410,12 +450,16 @@
       <!-- 自宅（下の事務所の下辺に合わせ南へ）・自宅駐車場（自宅の左辺に合わせ右へ・南に隣接） -->
       <rect x="200" y="382" width="85" height="55" fill="#dfe6db" stroke="#9aa895" stroke-dasharray="6 4"/>
       <text x="203" y="376" font-size="11" fill="#5a6e5a">自宅駐車場</text>
-      <rect x="200" y="260" width="130" height="120" fill="#eceff5" stroke="#5a5f6e" stroke-width="1.5"/>
-      <line x1="200" y1="260" x2="265" y2="320" stroke="#aab" stroke-width="1.5"/>
-      <line x1="330" y1="260" x2="265" y2="320" stroke="#aab" stroke-width="1.5"/>
-      <line x1="200" y1="380" x2="265" y2="320" stroke="#aab" stroke-width="1.5"/>
-      <line x1="330" y1="380" x2="265" y2="320" stroke="#aab" stroke-width="1.5"/>
-      <text x="250" y="325" font-size="14" fill="#3a3f4e">自宅</text>
+      <!-- 2026-12-11 自宅を約4分の3に（北と左＝西に木を入れるため）。駐車場との間の車の通りは今のまま -->
+      <rect x="224" y="270" width="106" height="110" fill="#eceff5" stroke="#5a5f6e" stroke-width="1.5"/>
+      <line x1="224" y1="270" x2="277" y2="325" stroke="#aab" stroke-width="1.5"/>
+      <line x1="330" y1="270" x2="277" y2="325" stroke="#aab" stroke-width="1.5"/>
+      <line x1="224" y1="380" x2="277" y2="325" stroke="#aab" stroke-width="1.5"/>
+      <line x1="330" y1="380" x2="277" y2="325" stroke="#aab" stroke-width="1.5"/>
+      <text x="263" y="330" font-size="14" fill="#3a3f4e">自宅</text>
+      <!-- 2026-12-11 自宅の左（西）の木 -->
+      <rect x="200" y="270" width="22" height="110" fill="#dcebc9" stroke="#7fa456" stroke-width="1"/>
+      <g fill="#6aa85f" stroke="#3f7a3a" stroke-width="1"><circle cx="211.0" cy="282.0" r="8"/><circle cx="211.0" cy="300.0" r="8"/><circle cx="211.0" cy="318.0" r="8"/><circle cx="211.0" cy="336.0" r="8"/><circle cx="211.0" cy="354.0" r="8"/><circle cx="211.0" cy="370.0" r="8"/></g>
 
       <!-- アームロール・下の事務所 -->
       <!-- 2026-11-15 アームロール置き場＝アームロールの箱が4個。上空写真の位置に合わせて右へ（広い道のすぐ西） -->
@@ -424,8 +468,9 @@
       <!-- 2026-11-15 箱の中身＝上から 草・枝・枝・混合 -->
       <g font-size="9" fill="#2f3640" font-weight="bold"><text x="441" y="235">草</text><text x="441" y="255">枝</text><text x="441" y="275">枝</text><text x="441" y="295">混合</text></g>
       <!-- 2026-11-15 自宅の北側の植栽帯 -->
-      <rect x="200" y="234" width="130" height="24" fill="#dcebc9" stroke="#7fa456" stroke-width="1"/>
-      <g fill="#6aa85f" stroke="#3f7a3a" stroke-width="1"><circle cx="211" cy="246" r="9"/><circle cx="232.6" cy="246" r="9"/><circle cx="254.2" cy="246" r="9"/><circle cx="275.8" cy="246" r="9"/><circle cx="297.4" cy="246" r="9"/><circle cx="319" cy="246" r="9"/></g>
+      <!-- 2026-12-11 自宅の北の植栽を3列に -->
+      <rect x="200" y="210" width="130" height="58" fill="#dcebc9" stroke="#7fa456" stroke-width="1"/>
+      <g fill="#6aa85f" stroke="#3f7a3a" stroke-width="1"><circle cx="210.0" cy="222.0" r="8"/><circle cx="228.5" cy="222.0" r="8"/><circle cx="247.0" cy="222.0" r="8"/><circle cx="265.5" cy="222.0" r="8"/><circle cx="284.0" cy="222.0" r="8"/><circle cx="302.5" cy="222.0" r="8"/><circle cx="321.0" cy="222.0" r="8"/><circle cx="210.0" cy="239.0" r="8"/><circle cx="228.5" cy="239.0" r="8"/><circle cx="247.0" cy="239.0" r="8"/><circle cx="265.5" cy="239.0" r="8"/><circle cx="284.0" cy="239.0" r="8"/><circle cx="302.5" cy="239.0" r="8"/><circle cx="321.0" cy="239.0" r="8"/><circle cx="210.0" cy="256.0" r="8"/><circle cx="228.5" cy="256.0" r="8"/><circle cx="247.0" cy="256.0" r="8"/><circle cx="265.5" cy="256.0" r="8"/><circle cx="284.0" cy="256.0" r="8"/><circle cx="302.5" cy="256.0" r="8"/><circle cx="321.0" cy="256.0" r="8"/></g>
       <text x="366" y="216" font-size="9" fill="#4a5260">アームロールの箱（4個）</text>
       <!-- 2026-11-15 細い道（人だけ）：広い道 → 下の事務所の北側 → 西側 → 西側の真ん中あたりから西へ、自宅の入り口まで -->
       <rect x="350" y="302" width="138" height="8" fill="#d6d0bd" stroke="#a39c86" stroke-width="1" stroke-dasharray="2 3"/>
@@ -433,8 +478,14 @@
       <rect x="330" y="341" width="30" height="10" fill="#d6d0bd" stroke="#a39c86" stroke-width="1" stroke-dasharray="2 3"/>
       <text x="304" y="349" font-size="8" fill="#c0392b" font-weight="bold">入口➡</text>
       <text x="366" y="300" font-size="8" fill="#7a735e">細い道（人だけ）</text>
+      <!-- 2026-12-11 アームロールの後ろ（西側）の木 -->
+      <rect x="409" y="220" width="21" height="82" fill="#dcebc9" stroke="#7fa456" stroke-width="1"/>
+      <g fill="#6aa85f" stroke="#3f7a3a" stroke-width="1"><circle cx="419.5" cy="231.0" r="8"/><circle cx="419.5" cy="251.0" r="8"/><circle cx="419.5" cy="271.0" r="8"/><circle cx="419.5" cy="291.0" r="8"/></g>
       <rect x="360" y="310" width="100" height="70" fill="#f4f2e8" stroke="#847d68" stroke-width="1.5"/>
       <text x="372" y="350" font-size="12" fill="#5a5442">下の事務所</text>
+      <!-- 2026-12-11 青いユンボ（0.1クラス）：下の事務所の東側のいちばん南 -->
+      <rect x="463" y="356" width="23" height="22" rx="3" fill="#6f9fd8" stroke="#2f5f9a" stroke-width="1.2"/>
+      <text x="465" y="370" font-size="7" fill="#fff" font-weight="bold">ユンボ</text>
 
       <!-- 木材置き場（横長に右へ30%延長 w73→95・右辺660） -->
       <rect x="565" y="225" width="95" height="40" fill="#d9c8a2" stroke="#a8905e"/>
@@ -508,6 +559,9 @@
       <rect x="63" y="566" width="26" height="22" fill="#2e8b57" stroke="#fff" stroke-width="1.5"/>
       <text x="65" y="581" font-size="10" fill="#fff" font-weight="bold">看板</text>
 
+      <!-- 2026-12-11 工具庫・農薬庫の北の木 -->
+      <rect x="195" y="443" width="95" height="32" fill="#dcebc9" stroke="#7fa456" stroke-width="1"/>
+      <g fill="#6aa85f" stroke="#3f7a3a" stroke-width="1"><circle cx="205.0" cy="459.0" r="8"/><circle cx="223.8" cy="459.0" r="8"/><circle cx="242.5" cy="459.0" r="8"/><circle cx="261.2" cy="459.0" r="8"/><circle cx="280.0" cy="459.0" r="8"/></g>
       <!-- 農薬庫（北）／工具庫（南）：そのまま南へ駐車場1台分(40)移動 y440→480 -->
       <rect x="195" y="480" width="95" height="76" fill="#d8dcc8" stroke="#767d62" stroke-width="1.5"/>
       <!-- 2026-11-15 建物のほとんどが工具庫・右上4分の1が農薬庫／工具庫の右（東）に細い作業台（幅1mほど・コンプレッサー） -->
@@ -566,8 +620,9 @@
       <text x="585" y="675" font-size="11" fill="#8a7040">くまで</text>
 
       <!-- 脚立（くまでの南側684に合わせて下へ） -->
-      <rect x="695" y="629" width="60" height="55" fill="#ccd4dc" stroke="#7d8694"/>
-      <text x="706" y="661" font-size="11" fill="#4a5260">脚立</text>
+      <!-- 2026-12-11 脚立は立てかけてある → 西側へ細く縮め、北はフートンの所までの長さに -->
+      <rect x="689" y="610" width="24" height="74" fill="#ccd4dc" stroke="#7d8694"/>
+      <text x="697" y="632" font-size="11" fill="#4a5260" writing-mode="tb" letter-spacing="2">脚立</text>
 
       <!-- タンク（横長・屋根駐車場の北辺と同じ長さ80・左右そろえ） -->
       <rect x="835" y="372" width="80" height="30" rx="6" fill="#dde2e8" stroke="#7d8694" stroke-width="2"/>
@@ -588,6 +643,16 @@
       <text x="837" y="575" font-size="9" fill="#2f7d4e">階段（左→右へ登る）</text>
       <text x="868" y="435" font-size="11" fill="#1e4d32" font-weight="bold" writing-mode="tb" letter-spacing="2">屋根駐車場（２階クレーン）</text>
 
+      <!-- 2026-12-11 砂置き場（階段の西への延長線上・4つ・中身は要確認） -->
+      <g stroke="#a08a5a" stroke-width="1.2">
+        <rect x="760" y="550" width="17" height="16" fill="#e9dfc4"/><rect x="778" y="550" width="17" height="16" fill="#d9b98a"/>
+        <rect x="796" y="550" width="17" height="16" fill="#e9dfc4"/><rect x="814" y="550" width="17" height="16" fill="#e2d6bd"/>
+      </g>
+      <g font-size="8" fill="#6e5a30"><text x="765" y="561">洗</text><text x="783" y="561">山</text><text x="801" y="561">洗</text><text x="819" y="561">？</text></g>
+      <text x="762" y="545" font-size="9" fill="#6e5a30">砂置き場（要確認）</text>
+      <!-- 2026-12-11 ユンボ（0.1クラス）：パッカー置き場の西側の北 -->
+      <rect x="720" y="600" width="36" height="18" rx="3" fill="#f2d27a" stroke="#9a7a20" stroke-width="1.2"/>
+      <text x="725" y="612" font-size="8" fill="#5a4410">ユンボ</text>
       <!-- ◆ 右下：パッカー置き場 -->
       <rect x="760" y="600" width="155" height="48" fill="#dfe6db" stroke="#9aa895" stroke-dasharray="6 4"/>
       <!-- 2026-11-15 パッカー置き場の南：脚立置き場（新しく作った所）・産廃置き場（ゴミ置き場） -->
@@ -623,7 +688,9 @@
 </div>
 
 <div class="list">
-  <h2>📋 場所一覧（<span id="cnt">35</span>か所）　タップで写真</h2>
+  <h2 id="listHd">📋 場所一覧（<span id="cnt">35</span>か所）　タップで写真</h2>
+  <div class="trial treeonly">🌳 緑の番号は<b>木のある場所</b>です（道具の番号とは別に1から）。木の名前は写真を撮ってから入れます。<br>
+  木を足す時は「📍 位置を調べる」を押して地図の木の所をタップ → 出てきた位置と木の名前を書いて送ってください。</div>
   <div class="cards" id="cards"></div>
 </div>
 
@@ -680,7 +747,7 @@ const SPOTS = [
 {no:6,file:"KIMG20260706_090504773.JPG",x:83.7,y:17.2,ax:86.1,ay:65.5,floor:"1階",name:"会長畑２",items:[]},
 {no:7,file:"KIMG20260706_090523053.JPG",x:92.1,y:66.7,ax:75.2,ay:82.9,floor:"1階",name:"タンク横屋根駐車場",items:[]},
 {no:8,file:"KIMG20260706_090544244.JPG",x:92.1,y:72.9,ax:78.6,ay:84.5,floor:"2階",name:"固定クレーン置き場",items:[]},
-{no:9,file:"KIMG20260706_090603282.JPG",x:76.3,y:91.2,ax:58.6,ay:90.7,floor:"1階",name:"脚立置き場",items:[]},
+{no:9,file:"KIMG20260706_090603282.JPG",x:73.7,y:89.9,ax:58.6,ay:90.7,floor:"1階",name:"脚立置き場",items:[]},
 {no:10,file:"KIMG20260706_090611567.JPG",x:88.2,y:86.6,ax:68.8,ay:93.9,floor:"1階",name:"パッカー置き場",items:[]},
 {no:11,file:"KIMG20260706_090627529.JPG",x:61.7,y:72.9,ax:59.6,ay:80.1,floor:"1階",name:"女性更衣室",items:[]},
 {no:12,file:"KIMG20260706_090640241.JPG",x:66.3,y:72.9,ax:58.4,ay:78,floor:"1階",name:"男子更衣室",items:[]},
@@ -711,7 +778,7 @@ const SPOTS = [
 {no:24,file:"KIMG20260706_090841093.JPG",x:10.5,y:8.3,ax:20.9,ay:36.7,floor:"1階",name:"北入口",items:[]},
 {no:25,file:"KIMG20260706_090850511.JPG",x:52.9,y:16.0,ax:48.8,ay:38.5,floor:"1階",name:"北社員駐車場",items:[],memo:"約12台（上空写真からの見積もり）。北側は植栽。"},
 {no:26,file:"KIMG20260706_090911702.JPG",x:25.5,y:56.9,ax:26.4,ay:56.2,floor:"1階",name:"自宅駐車場",items:[]},
-{no:27,file:"KIMG20260706_090925556.JPG",x:27.9,y:44.4,ax:33.9,ay:58.9,floor:"1階",name:"自宅",items:[],memo:"北側に植栽帯がある。"},
+{no:27,file:"KIMG20260706_090925556.JPG",x:29.2,y:45.1,ax:33.9,ay:58.9,floor:"1階",name:"自宅",items:[],memo:"北側と西側に植栽がある。"},
 {no:28,file:"KIMG20260706_090951594.JPG",x:48.3,y:36.3,ax:51.4,ay:54.8,floor:"1階",name:"アームロール置き場",items:["アームロールの箱（4個）","草の箱（1個）","枝の箱（2個）","混合の箱（1個）"],memo:"アームロールの箱が4個置いてある所。広い道のすぐ西。箱は一番上（北）から 草・枝・枝・混合 の順に並んでいる。混合＝草や枝と、土を落とした根など、刈谷の土場へ運ぶ物。"},
 {no:29,file:"KIMG20260706_091008543.JPG",x:65.3,y:51.4,ax:58.4,ay:62.9,floor:"1階",name:"シャッター庫（右車庫　左木材置き場）",items:[]},
 {no:"29-1",file:"KIMG20260706_091008543.JPG",x:61.6,y:40.3,ax:58.4,ay:60.9,floor:"1階",name:"シャッター庫 1",items:["防草シート","ザバーン用 接続テープ","防草シート用 フェルトテープ","防草シートのピン（15cm・20cm）","GFワッシャー（グリーン）","ピン（ワッシャー付）","コモ","幹巻テープ（20cm・15cm・12.5cm・10cm）","杉皮（30cm・20cm・15cm・10cm）","緑化スギテープ","シュロ縄（黒・赤）","麻縄など","トラロープ","ロープの予備","紅白ポール","鉄ピン（ロープを張る杭）"],memo:"車庫のいちばん北側。防草シートの関連と、シュロ縄・コモ・幹巻テープ・杉皮が置いてある。箱やかごに札が付いている。「ココから使う」と書いた箱から使う。"},
@@ -746,6 +813,23 @@ const SPOTS = [
 {no:44,file:"KIMG20260706_090706023.JPG",x:56.6,y:87,ax:47,ay:80.9,floor:"1階",name:"旧トイレ（物置）",items:["チャップス","誘導員用の赤白旗","誘導員用の黄色旗","緑看板（トヨタ系の現場で使う）"],memo:"ゴミ箱置き場（43）のすぐ右（東）の扉。前はトイレだった所で、今は物置。"},
 {no:37,file:"",x:71.2,y:69.9,ax:61.5,ay:77,floor:"1階",name:"洗い場",items:[],memo:"トイレの下（南）にある。"},
 ];
+
+/* ===== 木のデータ（2026-12-11 試作・道具の番号とは別に 1 から振る） =====
+   no     … 木の番号（1,2,3…）
+   x,y    … 平面図でのピン位置％（「📍 位置を調べる」で出る数をそのまま）
+   ax,ay  … 航空写真でのピン位置％（分からなければ x,y と同じでよい）
+   name   … 木の名前（例：「（ここに名前）」）　kind … 常緑・落葉・生垣など
+   count  … 本数（生垣なら「約○m」でもよい）　season … 剪定の時期
+   near   … 近くの道具の番号（例 "25"）　memo … ひとこと　file … 写真（あれば）
+   demo:true の物は形を見るための見本。本番では消す */
+const TREES = [
+{no:1,x:27.9,y:33.2,ax:33.9,ay:55.5,name:"自宅の北の植栽（名前は写真待ち）",kind:"",count:"",season:"",near:"27",memo:"自宅の北側の植栽・3列"},
+{no:2,x:22.2,y:45.1,ax:31.0,ay:58.5,name:"自宅の西の木（名前は写真待ち）",kind:"",count:"",season:"",near:"27",memo:"自宅の左（西）側。西社員駐車場との間の車の通りの東"},
+{no:3,x:44.2,y:36.1,ax:49.5,ay:54.8,name:"アームロールの後ろの木（名前は写真待ち）",kind:"",count:"",season:"",near:"28",memo:"アームロール置き場の後ろ（西側）"},
+{no:4,x:25.6,y:63.8,ax:32.0,ay:68.0,name:"工具庫・農薬庫の北の木（名前は写真待ち）",kind:"",count:"",season:"",near:"19",memo:"工具庫・農薬庫の北側（自宅駐車場の南）"},
+];
+let LAYER = 'tool';
+function DATA(){ return LAYER==='tree' ? TREES : SPOTS; }
 
 const KX = 950/994;   // 2026-11-15 東の道路の分だけ地図を右へ広げた（番号の位置は元の幅 950 で書いてある）
 const mapInner = document.getElementById('mapInner');
@@ -838,19 +922,20 @@ function hitItems(s, q){ const n=norm(q); return n ? (s.items||[]).filter(i=>hay
 function hitMemos(s, q){ const n=norm(q); return n ? memosOf(s).filter(m=>hay(m.item+' '+m.text).includes(n)) : []; }
 function isHit(s, q){
   const n = norm(q); if(!n) return false;
-  return hay(s.name).includes(n) || norm(s.no).includes(n) || hitItems(s,q).length>0 || hay(s.memo).includes(n) || hitMemos(s,q).length>0;
+  return hay(s.name).includes(n) || norm(s.no).includes(n) || hitItems(s,q).length>0 || hay(s.memo).includes(n) || hitMemos(s,q).length>0
+    || hay(s.kind).includes(n) || hay(s.season).includes(n);
 }
 /* 検索の結果を、検索の欄のすぐ下に並べる（押すとその場所が開く） */
 function showHits(q){
   const box = document.getElementById('hits');
   if(!norm(q)){ box.classList.remove('show'); box.innerHTML=''; return; }
   const rows = [];
-  SPOTS.forEach((s,idx)=>{ if(isHit(s,q)) rows.push({s,idx}); });
-  let h = '<div class="hhd">「'+esc(q)+'」＝ '+rows.length+'か所</div>';
+  DATA().forEach((s,idx)=>{ if(isHit(s,q)) rows.push({s,idx}); });
+  let h = '<div class="hhd">「'+esc(q)+'」＝ '+rows.length+(LAYER==='tree'?'本':'か所')+'</div>';
   if(!rows.length) h += '<div class="hno">見つかりませんでした。まだ書いていない物かもしれません。</div>';
   rows.slice(0,20).forEach(r=>{
     const it = hitItems(r.s,q), mm = hitMemos(r.s,q);
-    h += '<div class="hrow" data-i="'+r.idx+'"><span class="hn">'+esc(r.s.no)+'</span><span><b>'+esc(r.s.name)+'</b>'
+    h += '<div class="hrow" data-i="'+r.idx+'"><span class="hn"'+(LAYER==='tree'?' style="background:#1f7a3a"':'')+'>'+esc(r.s.no)+'</span><span><b>'+esc(r.s.name)+'</b>'
       + (it.length ? '<small>📦 '+it.map(esc).join('・')+'</small>' : '')
       + (mm.length ? '<small>🗒 メモ：'+mm.map(m=>esc(m.item||m.text)).join('・')+'</small>' : '') + '</span></div>';
   });
@@ -891,13 +976,15 @@ function render(){
   const pm = photoMode();
   let shown = 0;
 
-  SPOTS.forEach((s,idx)=>{
+  const T = LAYER==='tree';
+  DATA().forEach((s,idx)=>{
     const hit = isHit(s,q), miss = q && !hit;
     if(!miss) shown++;
 
     const pin = document.createElement('div');
     const sub = String(s.no).length > 2 ? ' sub' : '';
-    pin.className = 'pin' + sub + (s.floor==='2階'?' f2':'') + (hit?' hit':'') + (miss?' dim':'');
+    const ex = T ? ' tree' + (s.demo?' demo':'') : (s.floor==='2階'?' f2':'');
+    pin.className = 'pin' + sub + ex + (hit?' hit':'') + (miss?' dim':'');
     pin.style.left = (pm ? s.ax : s.x*KX)+'%';   // KX＝地図の幅を広げた分の直し
     pin.style.top  = (pm ? s.ay : s.y)+'%';
     pin.innerHTML = `<div class="dot">${s.no}</div><div class="lbl">${s.name}</div>`;
@@ -905,7 +992,15 @@ function render(){
     mapInner.appendChild(pin);
 
     const card = document.createElement('div');
-    card.className = 'card' + sub + (s.floor==='2階'?' f2':'') + (hit?' hit':'') + (miss?' hidden':'');
+    card.className = 'card' + sub + ex + (hit?' hit':'') + (miss?' hidden':'');
+    if(T){
+      const sub2 = [s.kind, s.count, s.season ? '剪定 '+s.season : ''].filter(Boolean).join('・');
+      card.innerHTML =
+        `<div class="num">${s.no}</div>
+         ${s.file ? `<img class="thumb" src="写真/thumb/${s.file}" loading="lazy">` : `<div class="nophoto">写真<br>まだ</div>`}
+         <div><div class="nm">${esc(s.name)}</div><div class="fl">${s.near ? '近く：'+esc(s.near)+'番' : ''}</div>${
+           sub2 ? `<div class="kd">🌳 ${esc(sub2)}</div>` : ''}</div>`;
+    } else
     card.innerHTML =
       `<div class="num">${s.no}</div>
        ${s.file ? `<img class="thumb" src="写真/t2/${s.file}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='写真/thumb/${s.file}'">` : `<div class="nophoto">写真<br>まだ</div>`}
@@ -914,7 +1009,11 @@ function render(){
     card.onclick = ()=>openViewer(idx);
     cards.appendChild(card);
   });
-  document.getElementById('cnt').textContent = q ? shown+'/'+SPOTS.length : SPOTS.length;
+  const L = DATA().length;
+  document.getElementById('listHd').innerHTML = T
+    ? '🌳 木の一覧（<span id="cnt"></span>本）　タップで中身'
+    : '📋 場所一覧（<span id="cnt"></span>か所）　タップで写真';
+  document.getElementById('cnt').textContent = q ? shown+'/'+L : L;
   showHits(q);
   spreadPins();
 }
@@ -926,7 +1025,7 @@ function spreadPins(){
   const W = mapInner.clientWidth, H = mapInner.clientHeight;
   if(!W || !H) return;
   const pm = photoMode(), D = 18;   // 番号の丸 16px ＋ すき間
-  const P = SPOTS.map(s=>({x:(pm?s.ax:s.x*KX)/100*W, y:(pm?s.ay:s.y)/100*H}));
+  const P = DATA().map(s=>({x:(pm?s.ax:s.x*KX)/100*W, y:(pm?s.ay:s.y)/100*H}));
   for(let n=0;n<12;n++){
     for(let i=0;i<P.length;i++) for(let j=i+1;j<P.length;j++){
       let dx=P[j].x-P[i].x, dy=P[j].y-P[i].y, d=Math.hypot(dx,dy);
@@ -951,17 +1050,31 @@ function openViewer(idx){
   document.getElementById('viewer').classList.add('show');
 }
 function applyViewer(){
-  const s = SPOTS[curIdx];
+  const s = DATA()[curIdx];
   const img = document.getElementById('vImg');
   document.getElementById('viewer').classList.toggle('nophoto', !s.file);
   if(s.file) img.src = '写真/'+s.file; else img.removeAttribute('src');
   img.className = 'vimg ' + vState;
-  document.getElementById('vName').textContent = s.no+'. '+s.name+'（'+s.floor+'）';
+  document.getElementById('vName').textContent = LAYER==='tree'
+    ? '🌳 木 '+s.no+'. '+s.name : s.no+'. '+s.name+'（'+s.floor+'）';
   document.getElementById('vState').textContent = vState==='zoom' ? '拡大' : '全体';
   document.getElementById('vHint').textContent =
     vState==='zoom' ? '写真をタップで全体表示 →' : '写真をもう一度タップで閉じる';
   document.getElementById('viewer').classList.toggle('isfit', vState==='fit');
   const items = s.items||[], memo = s.memo||'', mm = memosOf(s);
+  if(LAYER==='tree'){
+    let t = '<h4>🌳 この木</h4><ul>';
+    t += '<li>名前：'+esc(s.name)+'</li>';
+    if(s.kind) t += '<li>'+esc(s.kind)+'</li>';
+    if(s.count) t += '<li>本数：'+esc(s.count)+'</li>';
+    t += '<li>剪定の時期：'+(s.season ? esc(s.season) : 'まだ')+'</li>';
+    if(s.near) t += '<li>近くの場所：'+esc(s.near)+'番</li>';
+    t += '</ul>';
+    if(memo) t += '<h4>📝 ひとこと</h4><p>'+esc(memo)+'</p>';
+    document.getElementById('vInfoBody').innerHTML = t;
+    document.getElementById('vMemoBtn').style.display = 'none';
+    return;
+  }
   let h = '<h4>📦 ここにある物</h4>';
   h += items.length ? '<ul>'+items.map(i=>{ const y = yomi(i)[0]; return '<li>'+esc(i)+(norm(y)!==norm(i) ? '<small>'+esc(y)+'</small>' : '')+'</li>'; }).join('')+'</ul>'
                     : '<div class="none">まだ書いていません'+(MEMO_URL ? '（下の「メモを書く」で教えてください）' : '（分かったら水野まで）')+'</div>';
@@ -978,7 +1091,7 @@ function applyViewer(){
    まだ入れていないメモは、その場所の写真の所に「みんなのメモ」として出て、検索にも当たる。 */
 const MEMO_URL = 'https://script.google.com/macros/s/AKfycbztBcukGEipMlIGssWeZ-ijv3wBFAPNR0c9ZzV0QKQyJc5nb3mqsJDlN6Mtj6HERkcC/exec';
 let MEMOS = [];
-function memosOf(s){ return MEMOS.filter(m=>String(m.no)===String(s.no)); }
+function memosOf(s){ if(LAYER==='tree') return []; return MEMOS.filter(m=>String(m.no)===String(s.no)); }
 /* 地図のすぐ下の「メモ・要望」に、まだ地図に入れていないメモを並べる（押すとその場所が開く） */
 function renderYobo(){
   const box = document.getElementById('yobo'); if(!MEMO_URL){ box.style.display='none'; return; }
@@ -991,7 +1104,7 @@ function renderYobo(){
       + (sp ? '<b>'+esc(sp.name)+'</b>　' : '') + (m.kind && m.kind!=='メモ' ? esc(m.kind)+'：' : '') + (m.item ? '<b>'+esc(m.item)+'</b>　' : '') + esc(m.text||'')
       + '<small>'+esc(m.at||'')+(m.who ? '　'+esc(m.who) : '')+(mine ? '（自分）' : '')+'</small></span></div>';
   }).join('');
-  document.querySelectorAll('#yoboList .yrow').forEach(e=>{ const i=+e.getAttribute('data-i'); if(i>=0) e.onclick = ()=>openViewer(i); });
+  document.querySelectorAll('#yoboList .yrow').forEach(e=>{ const i=+e.getAttribute('data-i'); if(i>=0) e.onclick = ()=>{ if(LAYER==='tree') setLayer('tool'); openViewer(i); }; });
 }
 /* だれが書いたか＝ホームのアプリから開いた時に付いてくる名前（アドレスの # の後ろ・サーバーへは送られない）を、このスマホに覚える。
    自分で名前を書く欄は無い（11/15 義樹さん「誰が書いたっていうのはわざわざ自分では書かなくてもいい」）。名前が無い時は空のまま送る。 */
@@ -1055,7 +1168,7 @@ function cycleViewer(){
 }
 function navViewer(d){
   if(curIdx===null) return;
-  curIdx = (curIdx + d + SPOTS.length) % SPOTS.length;
+  curIdx = (curIdx + d + DATA().length) % DATA().length;
   vState = 'zoom';
   applyViewer();
 }
@@ -1074,6 +1187,44 @@ function toggleBg(){
     photoMode() ? '🗺️ 平面図' : '📷 航空写真';
   render();
 }
+
+/* ===== 道具／木のタブ ===== */
+function setLayer(l){
+  LAYER = l;
+  document.body.classList.toggle('layer-tree', l==='tree');
+  document.getElementById('tabTool').classList.toggle('on', l==='tool');
+  document.getElementById('tabTree').classList.toggle('on', l==='tree');
+  document.getElementById('q').value = '';   // 検索はタブごとに別（道具の時は道具だけ・木の時は木だけ）
+  document.getElementById('q').placeholder = l==='tree' ? '🔍 木の名前を検索' : '🔍 道具・場所を検索（ひらがな・漢字・カタカナ）';
+  if(l!=='tree' && document.body.classList.contains('pickmode')) togglePick();
+  closeViewer();
+  render();
+}
+/* ===== 📍 位置を調べる：地図をタップすると、木の番号の位置（x,y％）が出る ===== */
+function togglePick(){
+  document.body.classList.toggle('pickmode');
+  const on = document.body.classList.contains('pickmode');
+  document.getElementById('pickBtn').classList.toggle('on', on);
+  const m = document.querySelector('.pickmark'); if(m && !on) m.remove();
+  toast(on ? '地図の木の所をタップしてください' : '');
+}
+function toast(t){
+  const e = document.getElementById('toast');
+  if(!t){ e.classList.remove('show'); return; }
+  e.textContent = t; e.classList.add('show');
+}
+mapInner.addEventListener('click', ev=>{
+  if(!document.body.classList.contains('pickmode')) return;
+  const r = mapInner.getBoundingClientRect();
+  const px = (ev.clientX - r.left) / r.width * 100, py = (ev.clientY - r.top) / r.height * 100;
+  const pm = photoMode();
+  const x = pm ? px : px / KX;   // 平面図は幅を広げた分を戻す
+  let m = document.querySelector('.pickmark');
+  if(!m){ m = document.createElement('div'); m.className = 'pickmark'; mapInner.appendChild(m); }
+  m.style.left = px+'%'; m.style.top = py+'%';
+  toast('📍 '+(pm?'航空写真':'平面図')+'の位置　'+(pm?'ax':'x')+':'+x.toFixed(1)+'　'+(pm?'ay':'y')+':'+py.toFixed(1)
+    +'　← この数と木の名前を送ってください');
+});
 
 document.getElementById('q').addEventListener('input', render);
 document.addEventListener('keydown', e=>{
